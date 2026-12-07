@@ -12,7 +12,12 @@
 
 const AGGREGATOR = "https://k8s.global.mainnet.aggregator.grpc-web.injective.network";
 const AGGREGATOR_FALLBACK = "https://sentry.exchange.grpc-web.injective.network";
-const LCD = "https://sentry.lcd.injective.network";
+// Private Injective node via the localhost tunnel on the Tokyo box (PM2
+// private-node-pf), tried first; the public sentry stays as the fallback.
+const LCD_BASES = [
+  (process.env.PRIVATE_LCD || "http://127.0.0.1:30337").replace(/\/+$/, ""),
+  "https://sentry.lcd.injective.network",
+];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,7 +75,16 @@ async function jsonGet(url: string, timeoutMs = 8000): Promise<unknown> {
 }
 
 async function lcdGet(endpoint: string): Promise<unknown> {
-  return jsonGet(`${LCD}${endpoint}`);
+  let lastError: unknown;
+  for (const base of LCD_BASES) {
+    try {
+      return await jsonGet(`${base}${endpoint}`);
+    } catch (error) {
+      lastError = error;
+      console.warn(`[lcd] ${base} failed: ${(error as Error).message}`);
+    }
+  }
+  throw lastError;
 }
 
 // ─── Aggregator (prices, OI, funding) ─────────────────────────────────────────
